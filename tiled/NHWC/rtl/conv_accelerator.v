@@ -13,7 +13,8 @@ module conv_accelerator #(
     parameter ARRAY_SIZE=10, BIT_WIDTH=8, ACC_WIDTH=32,
     parameter INPUT_ADDR_WIDTH=8, OUTPUT_ADDR_WIDTH=8, KERNEL_ADDR_WIDTH=8,
     parameter CFG_WIDTH=32, MEM_ADDR_WIDTH=32,
-    parameter MEM_DATA_WIDTH=(ACC_WIDTH>BIT_WIDTH ? ACC_WIDTH : BIT_WIDTH)
+    parameter MEM_DATA_WIDTH=(ACC_WIDTH>BIT_WIDTH ? ACC_WIDTH : BIT_WIDTH),
+    parameter ARRAY_ROWS = ARRAY_SIZE, ARRAY_COLS = ARRAY_SIZE
 ) (
     input clk, nrst, start,
     output busy, output reg done,
@@ -64,7 +65,7 @@ module conv_accelerator #(
   wire [CFG_WIDTH-1:0] patch_words=patch_h*patch_w;
   wire [CFG_WIDTH-1:0] kernel_words=tile_c*local_R*local_S;
   wire core_busy,core_done;
-  wire [ARRAY_SIZE-1:0][ACC_WIDTH-1:0] stored_output;
+  wire [ARRAY_COLS-1:0][ACC_WIDTH-1:0] stored_output;
   wire signed [ACC_WIDTH-1:0] output_value;
   // Add bias once to each completed output, with the inherited ACC_WIDTH wrap.
   wire signed [ACC_WIDTH-1:0] biased_output =
@@ -74,10 +75,12 @@ module conv_accelerator #(
     .round_nearest(round_nearest),.shift(output_shift),
     .multiplier(output_multiplier),.result(output_value));
 
-  reg [ARRAY_SIZE-1:0] input_we,kernel_we;
-  reg [ARRAY_SIZE-1:0][INPUT_ADDR_WIDTH-1:0] input_addr;
-  reg [ARRAY_SIZE-1:0][KERNEL_ADDR_WIDTH-1:0] kernel_addr;
-  reg [ARRAY_SIZE-1:0][BIT_WIDTH-1:0] input_data,kernel_data;
+  reg [ARRAY_ROWS-1:0] input_we;
+  reg [ARRAY_COLS-1:0] kernel_we;
+  reg [ARRAY_ROWS-1:0][INPUT_ADDR_WIDTH-1:0] input_addr;
+  reg [ARRAY_COLS-1:0][KERNEL_ADDR_WIDTH-1:0] kernel_addr;
+  reg [ARRAY_ROWS-1:0][BIT_WIDTH-1:0] input_data;
+  reg [ARRAY_COLS-1:0][BIT_WIDTH-1:0] kernel_data;
 
   // "Pitch" = address distance in external MEMORY WORDS, not bytes.
   // input_channel_pitch=H*W; kernel_channel_pitch=R*S;
@@ -105,7 +108,7 @@ module conv_accelerator #(
   reg job_pending;
   reg [63:0] extent_i,extent_j,taps;
   reg needs_taps;
-  // Normal mode: c_step=min(ARRAY_SIZE, floor(KERNEL_DEPTH/(R*S))).
+  // Normal mode: c_step=min(ARRAY_ROWS, floor(KERNEL_DEPTH/(R*S))).
   // A tile needs extent_i*((tile_q-1)*stride_w+extent_j) input words/channel.
   // Thus q_limit=min(OUTPUT_DEPTH,
   //   1+floor((floor(INPUT_DEPTH/extent_i)-extent_j)/stride_w)).
@@ -189,7 +192,7 @@ module conv_accelerator #(
     end
   end
 
-  conv_core #(.ARRAY_SIZE(ARRAY_SIZE),.BIT_WIDTH(BIT_WIDTH),.ACC_WIDTH(ACC_WIDTH),
+  conv_core #(.ARRAY_ROWS(ARRAY_ROWS), .ARRAY_COLS(ARRAY_COLS),.BIT_WIDTH(BIT_WIDTH),.ACC_WIDTH(ACC_WIDTH),
     .INPUT_ADDR_WIDTH(INPUT_ADDR_WIDTH),.OUTPUT_ADDR_WIDTH(OUTPUT_ADDR_WIDTH),
     .KERNEL_ADDR_WIDTH(KERNEL_ADDR_WIDTH),.CFG_WIDTH(CFG_WIDTH)) u_core (
     .clk(clk),.nrst(nrst),.start(state==START_CORE),.busy(core_busy),.done(core_done),
@@ -264,7 +267,7 @@ module conv_accelerator #(
             end
             default:begin
               tap_mode<=needs_taps;
-              c_step<=CFG_WIDTH'(plan_c<ARRAY_SIZE?plan_c:ARRAY_SIZE);
+              c_step<=CFG_WIDTH'(plan_c<ARRAY_ROWS?plan_c:ARRAY_ROWS);
               q_limit<=CFG_WIDTH'(plan_q<OUTPUT_DEPTH?plan_q:OUTPUT_DEPTH);
               state<=PLAN_TILE;
             end
@@ -277,7 +280,7 @@ module conv_accelerator #(
           output_dma_addr<=64'(output_base)+((64'(n0)*K+k0)*P+p0)*Q+q0;
           output_filter_base<=64'(output_base)+((64'(n0)*K+k0)*P+p0)*Q+q0;
           tile_q<=Q-q0<q_limit?Q-q0:q_limit;
-          tile_k<=K-k0<ARRAY_SIZE?K-k0:CFG_WIDTH'(ARRAY_SIZE);
+          tile_k<=K-k0<ARRAY_COLS?K-k0:CFG_WIDTH'(ARRAY_COLS);
           c0<=0;tap_r<=0;tap_s<=0;state<=PREPARE;
         end
         // Select the next C reduction chunk and clipped input patch. Set first

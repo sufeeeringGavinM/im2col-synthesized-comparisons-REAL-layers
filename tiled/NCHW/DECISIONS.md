@@ -6,4 +6,4 @@ One shared completed-output postprocessor adds optional per-channel bias with AC
 
 `conv_program` fetches fixed-size descriptors over the SRAM-style backing-memory port and uses the existing `conv_chain` valid/ready interface. Fetch runs only between layers so the memory port needs no request arbitration during execution. The program advances by 27 words after each completed layer until the descriptor marked last. The exporter owns compatible geometry, bounds and next-layer addresses. ReLU runs on writeback when enabled in the descriptor.
 
-Resource/timing/power claims refer to hash-matched accepted post-synthesis evidence. Main RTL is copied byte-for-byte from that snapshot. Packaging edits to runners/benches are checked separately; they do not establish new physical measurements.
+The development RTL uses ARRAY_ROWS for activation banks, weight shifts and vertical latency. ARRAY_COLS sizes the kernel/output banks and the filter tile. A pass takes the output pixel count plus ARRAY_ROWS + ARRAY_COLS advancing steps. Stalls add clock cycles. Each dimension defaults to ARRAY_SIZE. The original post-synthesis evidence refers to the archived square release.

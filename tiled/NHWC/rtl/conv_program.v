@@ -6,7 +6,8 @@ module conv_program #(
     parameter INPUT_ADDR_WIDTH = 8, OUTPUT_ADDR_WIDTH = 8, KERNEL_ADDR_WIDTH = 8,
     parameter CFG_WIDTH = 32, MEM_ADDR_WIDTH = 32,
     parameter MEM_DATA_WIDTH = (ACC_WIDTH > 32 ? ACC_WIDTH : 32),
-    parameter USE_PROGRAM_BASE_INPUT = 0
+    parameter USE_PROGRAM_BASE_INPUT = 0,
+    parameter ARRAY_ROWS = ARRAY_SIZE, ARRAY_COLS = ARRAY_SIZE
 ) (
     input clk, nrst, start,
     input [MEM_ADDR_WIDTH-1:0] program_base,
@@ -76,7 +77,7 @@ module conv_program #(
 
   // Word 22 is the reference output count for fixture checkers.
   conv_chain #(
-    .ARRAY_SIZE(ARRAY_SIZE), .BIT_WIDTH(BIT_WIDTH), .ACC_WIDTH(ACC_WIDTH),
+    .ARRAY_ROWS(ARRAY_ROWS), .ARRAY_COLS(ARRAY_COLS), .BIT_WIDTH(BIT_WIDTH), .ACC_WIDTH(ACC_WIDTH),
     .INPUT_ADDR_WIDTH(INPUT_ADDR_WIDTH), .OUTPUT_ADDR_WIDTH(OUTPUT_ADDR_WIDTH),
     .KERNEL_ADDR_WIDTH(KERNEL_ADDR_WIDTH), .CFG_WIDTH(CFG_WIDTH),
     .MEM_ADDR_WIDTH(MEM_ADDR_WIDTH), .MEM_DATA_WIDTH(MEM_DATA_WIDTH)

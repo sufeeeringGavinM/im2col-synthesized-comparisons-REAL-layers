@@ -4,7 +4,8 @@ module conv_chain #(
     parameter ARRAY_SIZE=10, BIT_WIDTH=8, ACC_WIDTH=32,
     parameter INPUT_ADDR_WIDTH=8, OUTPUT_ADDR_WIDTH=8, KERNEL_ADDR_WIDTH=8,
     parameter CFG_WIDTH=32, MEM_ADDR_WIDTH=32,
-    parameter MEM_DATA_WIDTH=(ACC_WIDTH>BIT_WIDTH ? ACC_WIDTH : BIT_WIDTH)
+    parameter MEM_DATA_WIDTH=(ACC_WIDTH>BIT_WIDTH ? ACC_WIDTH : BIT_WIDTH),
+    parameter ARRAY_ROWS = ARRAY_SIZE, ARRAY_COLS = ARRAY_SIZE
 ) (
     input clk, nrst, descriptor_valid, descriptor_last,
     output descriptor_ready, output reg chain_busy, output chain_done,
@@ -37,7 +38,7 @@ module conv_chain #(
     end
   end
   conv_accelerator #(
-    .ARRAY_SIZE(ARRAY_SIZE),
+    .ARRAY_ROWS(ARRAY_ROWS), .ARRAY_COLS(ARRAY_COLS),
     .BIT_WIDTH(BIT_WIDTH),
     .ACC_WIDTH(ACC_WIDTH),
     .INPUT_ADDR_WIDTH(INPUT_ADDR_WIDTH),

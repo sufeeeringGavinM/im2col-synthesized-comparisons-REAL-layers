@@ -1,4 +1,4 @@
-// Square systolic array for one convolution tap, with skewed input reads and SRAM writeback.
+// Systolic array for one convolution tap, with skewed input reads and SRAM writeback.
 
 `timescale 1ns / 1ps
 
@@ -13,7 +13,8 @@ module conv_datapath #(
     parameter ACC_WIDTH  = 32,
     parameter INPUT_ADDR_WIDTH = 8,
     parameter OUTPUT_ADDR_WIDTH = 8,
-    parameter CFG_WIDTH = 32
+    parameter CFG_WIDTH = 32,
+    parameter ARRAY_ROWS = ARRAY_SIZE, ARRAY_COLS = ARRAY_SIZE
 ) (
     input output_read_enable,
     input [OUTPUT_ADDR_WIDTH-1:0] output_read_addr,
@@ -47,17 +48,17 @@ module conv_datapath #(
     input [CFG_WIDTH-1:0] r,
     input [CFG_WIDTH-1:0] s,
 
-    input [ARRAY_SIZE-1:0]                 sram_we_ext,
-    input [ARRAY_SIZE-1:0][INPUT_ADDR_WIDTH-1:0] sram_waddr_ext,
-    input [ARRAY_SIZE-1:0][ BIT_WIDTH-1:0] sram_wdata_ext,
+    input [ARRAY_ROWS-1:0]                 sram_we_ext,
+    input [ARRAY_ROWS-1:0][INPUT_ADDR_WIDTH-1:0] sram_waddr_ext,
+    input [ARRAY_ROWS-1:0][ BIT_WIDTH-1:0] sram_wdata_ext,
 
-    input [ARRAY_SIZE-1:0][BIT_WIDTH-1:0] weight_row_in,
+    input [ARRAY_COLS-1:0][BIT_WIDTH-1:0] weight_row_in,
 
-    output wire [ARRAY_SIZE-1:0][ACC_WIDTH-1:0] observed_words,
-    output wire [ARRAY_SIZE-1:0][ACC_WIDTH-1:0] acc_col_out
+    output wire [ARRAY_COLS-1:0][ACC_WIDTH-1:0] observed_words,
+    output wire [ARRAY_COLS-1:0][ACC_WIDTH-1:0] acc_col_out
 );
 
-  localparam OUT_LATENCY = ARRAY_SIZE + 1;
+  localparam OUT_LATENCY = ARRAY_ROWS + 1;
   localparam WB_CNT_WIDTH = CFG_WIDTH + 1;
 
   // NHWC rows are channels c. All rows share the same r,s and spatial address;
@@ -67,7 +68,7 @@ module conv_datapath #(
 
   wire clear = !nrst || clear_pass;  // Clear pixel, skew, and writeback state between tap passes.
 
-  wire [ARRAY_SIZE-1:0][BIT_WIDTH-1:0] activation_rows;
+  wire [ARRAY_ROWS-1:0][BIT_WIDTH-1:0] activation_rows;
 
   // Positions advance through images n at each spatial output coordinate (p,q).
   // The address presented to SRAM leads activation feeding by one cycle.
@@ -105,12 +106,12 @@ module conv_datapath #(
   // One spatial-address request is shared, then delayed progressively across
   // channel-bank feeders. This is not a separate multiply/divide unit per row.
   wire [FW-1:0] feed_in = {!clear && position_cnt < output_pixels, agen_valid, agen_addr};
-  wire [ARRAY_SIZE:0][FW-1:0] feed_bus;
+  wire [ARRAY_ROWS:0][FW-1:0] feed_bus;
   assign feed_bus[0] = feed_in;
 
   genvar c, k;
   generate
-    for (c = 0; c < ARRAY_SIZE; c = c + 1) begin : g_input
+    for (c = 0; c < ARRAY_ROWS; c = c + 1) begin : g_input
       activation_feeder #(
           .ROW_INDEX(c), .BIT_WIDTH(BIT_WIDTH), .ADDR_WIDTH(INPUT_ADDR_WIDTH)
       ) u_feeder (
@@ -120,7 +121,7 @@ module conv_datapath #(
           .sram_wdata_ext(sram_wdata_ext[c]), .activation_out(activation_rows[c])
       );
     end
-    for (k = 0; k < ARRAY_SIZE; k = k + 1) begin : g_output
+    for (k = 0; k < ARRAY_COLS; k = k + 1) begin : g_output
       output_accumulator #(
           .COL_INDEX(k), .ACC_WIDTH(ACC_WIDTH), .ADDR_WIDTH(OUTPUT_ADDR_WIDTH),
           .WB_CNT_WIDTH(WB_CNT_WIDTH), .OUT_LATENCY(OUT_LATENCY), .CFG_WIDTH(CFG_WIDTH)
@@ -133,7 +134,7 @@ module conv_datapath #(
   endgenerate
 
   systolic_array #(
-      .ARRAY_SIZE(ARRAY_SIZE), .BIT_WIDTH(BIT_WIDTH),
+      .ARRAY_ROWS(ARRAY_ROWS), .ARRAY_COLS(ARRAY_COLS), .BIT_WIDTH(BIT_WIDTH),
       .ACC_WIDTH(ACC_WIDTH), .CFG_WIDTH(CFG_WIDTH)
   ) u_array (
       .clk(clk), .nrst(nrst), .clear_pass(clear_pass),

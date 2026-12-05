@@ -1,6 +1,6 @@
 // Real memory reuse across three layers; reference data never drives memory.
 `timescale 1ns/1ps
-module tb_conv_chain;
+module tb_conv_chain #(parameter ARRAY_ROWS=10, ARRAY_COLS=10);
   reg clk=0,nrst=0,descriptor_valid=0,descriptor_last;
   always #5 clk=~clk;
   wire descriptor_ready,busy,done,chain_busy,chain_done,mem_re,mem_we;
@@ -16,7 +16,7 @@ module tb_conv_chain;
   integer layer,j,off=0,base,outputs,cycles=0,accepted=0,started;
   integer live_input,live_words,live_output,live_outputs;
   string init_file,desc_file,expected_file;
-  conv_chain DUT(.*);
+  conv_chain #(.ARRAY_ROWS(ARRAY_ROWS), .ARRAY_COLS(ARRAY_COLS)) DUT(.*);
   always @(posedge clk) begin
     cycles<=cycles+1;
     if(nrst)begin

@@ -61,7 +61,11 @@ def main():
     parser.add_argument('--program-base-input', action='store_true',
                         help='Enable the optional relocatable program base input in RTL')
     parser.add_argument('--timeout', type=int, default=3600, help='Seconds per tool invocation')
+    parser.add_argument('--array-rows', type=int, default=10)
+    parser.add_argument('--array-cols', type=int, default=10)
     args = parser.parse_args()
+    if min(args.array_rows, args.array_cols) < 1:
+        parser.error('Array dimensions must be positive')
     max_samples = 20
     if not 1 <= args.samples <= max_samples:
         parser.error(f'--samples must be 1..{max_samples} for {args.model}')
@@ -95,7 +99,7 @@ def main():
     (output / 'plan.json').write_text(json.dumps(dict(
         stage=args.stage, model=args.model, samples=args.samples, directed=args.directed,
         program_base_input=args.program_base_input, custom_input=provenance,
-        source_identity=identity), indent=2) + '\n')
+        array_rows=args.array_rows, array_cols=args.array_cols, source_identity=identity), indent=2) + '\n')
     if args.stage == 'prepare':
         print('PASS: released source and fixture hashes match; no simulator launched')
         return
@@ -155,6 +159,8 @@ def main():
         binary = folder / 'mnist.vvp'
         command([compiler, *(['-B', backend] if backend else []), '-g2012', '-Wall',
                  '-s', 'tb_mnist_program',
+                 f'-Ptb_mnist_program.ARRAY_ROWS={args.array_rows}',
+                 f'-Ptb_mnist_program.ARRAY_COLS={args.array_cols}',
                  f'-Ptb_mnist_program.USE_PROGRAM_BASE_INPUT={int(args.program_base_input)}', '-o', binary, Path(__file__).with_name('tb_mnist_program.v'),
                  *sorted((ROOT / 'tiled' / arch / 'rtl').glob('*.v'))],
                 folder, folder / 'compile.log')
@@ -179,7 +185,7 @@ def main():
             raw = (raw + (1 << 31)) % (1 << 32) - (1 << 31)
             classification = case['label'] is not None or case['id'] == 'custom'
             prediction = int(raw[-10:].argmax()) if classification else None
-            if classification and args.model == 'dense':
+            if classification and args.model == 'dense' and args.array_rows == args.array_cols == 10:
                 expected_cycles = json.loads((ROOT/'reports/current/cycles.json').read_text())[arch]['total_accelerator_cycles']
                 if measured['total_accelerator_cycles'] != expected_cycles:
                     raise RuntimeError('Released MNIST cycle count changed')

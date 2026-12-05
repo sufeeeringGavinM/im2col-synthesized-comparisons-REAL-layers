@@ -5,7 +5,7 @@ import random
 
 from conv_golden import conv2d, conv_output_size
 
-# Direct-core C,K fit ARRAY_SIZE; tiled layers may exceed it. All images share weights.
+# Direct-core C and K fit ARRAY_ROWS and ARRAY_COLS respectively. Tiled layers may exceed both.
 N, C, H, W = 1, 4, 6, 6
 K, R, S = 2, 3, 3
 pad_i, pad_j = 0, 0

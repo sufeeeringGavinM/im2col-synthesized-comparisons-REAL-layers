@@ -1,6 +1,6 @@
 // Exercise the memory-backed top with real layer handoffs. AI assistance: Codex.
 `timescale 1ns/1ps
-module tb_mnist_program #(parameter USE_PROGRAM_BASE_INPUT = 0);
+module tb_mnist_program #(parameter USE_PROGRAM_BASE_INPUT = 0, ARRAY_ROWS = 10, ARRAY_COLS = 10);
   reg clk=0, nrst=0, start=0;
   reg [31:0] program_base;
   wire chain_busy, chain_done, mem_re, mem_we;
@@ -17,7 +17,8 @@ module tb_mnist_program #(parameter USE_PROGRAM_BASE_INPUT = 0);
   realtime window_start_time, window_end_time;
   integer power_stage=0;
 
-  conv_program #(.USE_PROGRAM_BASE_INPUT(USE_PROGRAM_BASE_INPUT)) DUT(.*);
+  conv_program #(.ARRAY_ROWS(ARRAY_ROWS), .ARRAY_COLS(ARRAY_COLS),
+                 .USE_PROGRAM_BASE_INPUT(USE_PROGRAM_BASE_INPUT)) DUT(.*);
   wire busy = DUT.busy, done = DUT.done;
   wire accept = DUT.descriptor_valid && DUT.descriptor_ready;
 

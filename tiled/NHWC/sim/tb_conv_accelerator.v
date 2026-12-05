@@ -30,6 +30,7 @@ module tb_conv_accelerator;
 
   // Configuration, tensor geometry and external-memory interface.
   parameter ARRAY_SIZE = 10;
+  parameter ARRAY_ROWS = ARRAY_SIZE, ARRAY_COLS = ARRAY_SIZE;
   parameter BIT_WIDTH = 8;
   parameter ACC_WIDTH = 32;
   parameter INPUT_ADDR_WIDTH = 8;
@@ -65,7 +66,7 @@ module tb_conv_accelerator;
 
   // The layer configuration stays constant for this demonstration.
   conv_chain #(
-    .ARRAY_SIZE(ARRAY_SIZE),
+    .ARRAY_ROWS(ARRAY_ROWS), .ARRAY_COLS(ARRAY_COLS),
     .BIT_WIDTH(BIT_WIDTH),
     .ACC_WIDTH(ACC_WIDTH),
     .INPUT_ADDR_WIDTH(INPUT_ADDR_WIDTH),

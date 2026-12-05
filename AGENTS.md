@@ -1,5 +1,7 @@
 # Working on the accelerator
 
+Array dimensions use `ARRAY_ROWS` and `ARRAY_COLS`, each defaulting to `ARRAY_SIZE`. Use `--array-rows` and `--array-cols` with the layer or MNIST runner. The NCHW controller, address generator and banked input take the row count through their existing size parameter. Use the [rectangular synthesis instructions](tools/vivado_synthesis/README.md#recreate-rectangular-array-synthesis) to prepare Vivado builds. Keep historical measurements tied to their archived sources.
+
 The current release is **NHWC and two-slot NCHW with memory-resident layer programs, bias, scale multiplication, output quantization and combinational ReLU**. Main sources are `tiled/NHWC` and `tiled/NCHW`. Use `conv_program` as the top for memory-backed sequencing. The default program base is word address 0. Set `USE_PROGRAM_BASE_INPUT=1` for a launch-time address. Use the existing `conv_chain` interface for streamed descriptors. ReLU clamps negative completed writes combinationally when enabled.
 
 - The November 16 quantization-only publication used testbench/software ReLU. The current CNN uses hardware ReLU. Tie `cfg_relu_enable` low for the original raw/writeback behavior.

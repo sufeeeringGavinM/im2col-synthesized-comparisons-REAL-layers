@@ -17,11 +17,12 @@ module conv_core #(
     parameter INPUT_ADDR_WIDTH = 8,
     parameter OUTPUT_ADDR_WIDTH = 8,
     parameter KERNEL_ADDR_WIDTH = 8,
-    parameter CFG_WIDTH = 32
+    parameter CFG_WIDTH = 32,
+    parameter ARRAY_ROWS = ARRAY_SIZE, ARRAY_COLS = ARRAY_SIZE
 ) (
     input cfg_continue_sum, output_read_enable,
     input [OUTPUT_ADDR_WIDTH-1:0] output_read_addr,
-    output [ARRAY_SIZE-1:0][ACC_WIDTH-1:0] output_read_data,
+    output [ARRAY_COLS-1:0][ACC_WIDTH-1:0] output_read_data,
 
     input clk,
     input nrst,
@@ -44,14 +45,14 @@ module conv_core #(
     input [CFG_WIDTH-1:0] cfg_dilation_i,
     input [CFG_WIDTH-1:0] cfg_dilation_j,
 
-    input [ARRAY_SIZE-1:0] sram_we_ext,
-    input [ARRAY_SIZE-1:0][INPUT_ADDR_WIDTH-1:0] sram_waddr_ext,
-    input [ARRAY_SIZE-1:0][BIT_WIDTH-1:0] sram_wdata_ext,
-    input [ARRAY_SIZE-1:0] kernel_we_ext,
-    input [ARRAY_SIZE-1:0][KERNEL_ADDR_WIDTH-1:0] kernel_waddr_ext,
-    input [ARRAY_SIZE-1:0][BIT_WIDTH-1:0] kernel_wdata_ext,
-    output [ARRAY_SIZE-1:0][ACC_WIDTH-1:0] observed_words,
-    output [ARRAY_SIZE-1:0][ACC_WIDTH-1:0] acc_col_out
+    input [ARRAY_ROWS-1:0] sram_we_ext,
+    input [ARRAY_ROWS-1:0][INPUT_ADDR_WIDTH-1:0] sram_waddr_ext,
+    input [ARRAY_ROWS-1:0][BIT_WIDTH-1:0] sram_wdata_ext,
+    input [ARRAY_COLS-1:0] kernel_we_ext,
+    input [ARRAY_COLS-1:0][KERNEL_ADDR_WIDTH-1:0] kernel_waddr_ext,
+    input [ARRAY_COLS-1:0][BIT_WIDTH-1:0] kernel_wdata_ext,
+    output [ARRAY_COLS-1:0][ACC_WIDTH-1:0] observed_words,
+    output [ARRAY_COLS-1:0][ACC_WIDTH-1:0] acc_col_out
 );
   // Captured once per job. The full-layer scheduler sets it for later channel/tap
   // reduction jobs contributing to the same resident output tile.
@@ -68,14 +69,14 @@ module conv_core #(
   wire clear_pass, prime, initial_load, running, preload_next, restart_weights;
   wire accumulate, active_weight_buffer;
   wire load_weights, weight_write_buffer;
-  wire [ARRAY_SIZE-1:0] input_we = sram_we_ext & {ARRAY_SIZE{nrst && !busy}};
+  wire [ARRAY_ROWS-1:0] input_we = sram_we_ext & {ARRAY_ROWS{nrst && !busy}};
 
   wire initial_done, kernel_read_enable;
   wire [CFG_WIDTH-1:0] c_read;
   wire [KERNEL_ADDR_WIDTH-1:0] kernel_raddr;
-  wire [ARRAY_SIZE-1:0][BIT_WIDTH-1:0] kernel_rdata, weight_row_in;
+  wire [ARRAY_COLS-1:0][BIT_WIDTH-1:0] kernel_rdata, weight_row_in;
   weight_loader #(
-      .ARRAY_SIZE(ARRAY_SIZE), .BIT_WIDTH(BIT_WIDTH),
+      .ARRAY_ROWS(ARRAY_ROWS), .ARRAY_COLS(ARRAY_COLS), .BIT_WIDTH(BIT_WIDTH),
       .ADDR_WIDTH(KERNEL_ADDR_WIDTH), .CFG_WIDTH(CFG_WIDTH)
   ) u_weight_loader (
       .clk(clk), .nrst(nrst), .restart(restart_weights), .prime(prime),
@@ -90,7 +91,7 @@ module conv_core #(
 
   genvar k;
   generate
-    for (k = 0; k < ARRAY_SIZE; k = k + 1) begin : g_kernel
+    for (k = 0; k < ARRAY_COLS; k = k + 1) begin : g_kernel
       kernel_bank #(.BIT_WIDTH(BIT_WIDTH), .ADDR_WIDTH(KERNEL_ADDR_WIDTH)) u_bank (
           .clk(clk), .we(nrst && !busy && kernel_we_ext[k]),
           .waddr(kernel_waddr_ext[k]), .wdata(kernel_wdata_ext[k]),
@@ -137,7 +138,7 @@ module conv_core #(
   end
 
   wire address_ready;
-  conv_controller #(.ARRAY_SIZE(ARRAY_SIZE), .CFG_WIDTH(CFG_WIDTH)) u_controller (
+  conv_controller #(.ARRAY_ROWS(ARRAY_ROWS), .ARRAY_COLS(ARRAY_COLS), .CFG_WIDTH(CFG_WIDTH)) u_controller (
       .clk(clk), .nrst(nrst), .start(start), .initial_done(initial_done),.address_ready(address_ready),
       .N(N), .P(P), .Q(Q), .R(R), .S(S), .busy(busy), .done(done),
       .clear_pass(clear_pass), .prime(prime), .initial_load(initial_load),
@@ -147,7 +148,7 @@ module conv_core #(
   );
 
   conv_datapath #(
-      .ARRAY_SIZE(ARRAY_SIZE), .BIT_WIDTH(BIT_WIDTH), .ACC_WIDTH(ACC_WIDTH),
+      .ARRAY_ROWS(ARRAY_ROWS), .ARRAY_COLS(ARRAY_COLS), .BIT_WIDTH(BIT_WIDTH), .ACC_WIDTH(ACC_WIDTH),
       .INPUT_ADDR_WIDTH(INPUT_ADDR_WIDTH), .OUTPUT_ADDR_WIDTH(OUTPUT_ADDR_WIDTH),
       .CFG_WIDTH(CFG_WIDTH)
   ) u_datapath (

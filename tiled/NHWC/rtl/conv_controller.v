@@ -5,7 +5,9 @@
 // RUN streams spatial positions, including array fill/drain. SWITCH clears pass
 // state before the next pass; already stored partial sums remain in SRAM.
 // This controller sequences clock edges, not simulator wall-clock time.
-module conv_controller #(parameter ARRAY_SIZE = 4, CFG_WIDTH = 32) (
+module conv_controller #(parameter ARRAY_SIZE = 4, CFG_WIDTH = 32,
+    parameter ARRAY_ROWS = ARRAY_SIZE, ARRAY_COLS = ARRAY_SIZE
+) (
     input clk, nrst, start, initial_done, address_ready,
     input [CFG_WIDTH-1:0] N, P, Q, R, S,
     output busy,
@@ -20,7 +22,7 @@ module conv_controller #(parameter ARRAY_SIZE = 4, CFG_WIDTH = 32) (
   reg [CFG_WIDTH:0] run_count;
   // Pass length includes N*P*Q useful positions plus array fill/drain; explicit adds
   // one extra registered-output alignment cycle.
-  wire [CFG_WIDTH:0] run_cycles = (CFG_WIDTH+1)'(N) * P * Q + 2*ARRAY_SIZE;
+  wire [CFG_WIDTH:0] run_cycles = (CFG_WIDTH+1)'(N) * P * Q + ARRAY_ROWS + ARRAY_COLS;
   assign busy = state != IDLE;
   assign clear_pass = !nrst || state != RUN;
   // NHWC/explicit/FIFO finish one r,s tap pass before moving to the next tap.

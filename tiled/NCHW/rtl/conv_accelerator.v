@@ -13,7 +13,8 @@ module conv_accelerator #(
     parameter ARRAY_SIZE=10, BIT_WIDTH=8, ACC_WIDTH=32,
     parameter INPUT_ADDR_WIDTH=8, OUTPUT_ADDR_WIDTH=8, KERNEL_ADDR_WIDTH=8,
     parameter CFG_WIDTH=32, MEM_ADDR_WIDTH=32,
-    parameter MEM_DATA_WIDTH=(ACC_WIDTH>BIT_WIDTH ? ACC_WIDTH : BIT_WIDTH)
+    parameter MEM_DATA_WIDTH=(ACC_WIDTH>BIT_WIDTH ? ACC_WIDTH : BIT_WIDTH),
+    parameter ARRAY_ROWS = ARRAY_SIZE, ARRAY_COLS = ARRAY_SIZE
 ) (
     input clk, nrst, start,
     output busy, output reg done,
@@ -64,7 +65,7 @@ module conv_accelerator #(
   wire [CFG_WIDTH-1:0] patch_words=patch_h*patch_w;
   wire [CFG_WIDTH-1:0] kernel_words=tile_c*local_R*local_S;
   wire core_busy,core_done;
-  wire [ARRAY_SIZE-1:0][ACC_WIDTH-1:0] stored_output;
+  wire [ARRAY_COLS-1:0][ACC_WIDTH-1:0] stored_output;
   wire signed [ACC_WIDTH-1:0] output_value;
   // Add bias once to each completed output, with the inherited ACC_WIDTH wrap.
   wire signed [ACC_WIDTH-1:0] biased_output =
@@ -74,10 +75,12 @@ module conv_accelerator #(
     .round_nearest(round_nearest),.shift(output_shift),
     .multiplier(output_multiplier),.result(output_value));
 
-  reg [ARRAY_SIZE-1:0] input_we,kernel_we;
-  reg [ARRAY_SIZE-1:0][INPUT_ADDR_WIDTH-1:0] input_addr;
-  reg [ARRAY_SIZE-1:0][KERNEL_ADDR_WIDTH-1:0] kernel_addr;
-  reg [ARRAY_SIZE-1:0][BIT_WIDTH-1:0] input_data,kernel_data;
+  reg [ARRAY_ROWS-1:0] input_we;
+  reg [ARRAY_COLS-1:0] kernel_we;
+  reg [ARRAY_ROWS-1:0][INPUT_ADDR_WIDTH-1:0] input_addr;
+  reg [ARRAY_COLS-1:0][KERNEL_ADDR_WIDTH-1:0] kernel_addr;
+  reg [ARRAY_ROWS-1:0][BIT_WIDTH-1:0] input_data;
+  reg [ARRAY_COLS-1:0][BIT_WIDTH-1:0] kernel_data;
 
   // "Pitch" = address distance in external MEMORY WORDS, not bytes.
   // input_channel_pitch=H*W; kernel_channel_pitch=R*S;
@@ -95,7 +98,7 @@ module conv_accelerator #(
   assign busy=state!=IDLE;
 
   // Bound the residue-swizzled input storage using the unclipped patch.
-  // Each group of ARRAY_SIZE flattened (c,r,s) terms needs one plane per bank.
+  // Each group of ARRAY_ROWS flattened (c,r,s) terms needs one plane per bank.
   // A plane includes unused positions at the edges of coarse spatial blocks.
   localparam JOB_SETUP=14;
   // Sequential capacity planning: one iterative divider is reused across steps.
@@ -106,7 +109,7 @@ module conv_accelerator #(
   reg [63:0] extent_i,extent_j,taps;
   reg needs_taps;
   // NCHW capacity includes holes in residue-swizzled storage, not just H*W.
-  // For bounded_c channels, groups=ceil(bounded_c*R*S/ARRAY_SIZE).
+  // For bounded_c channels, groups=ceil(bounded_c*R*S/ARRAY_ROWS).
   // Require groups*ceil(extent_i/R)*ceil(patch_requested_width/S)<=INPUT_DEPTH,
   // plus bounded_c*R*S<=KERNEL_DEPTH and tile_q<=OUTPUT_DEPTH.
   // The planner uses the maximum C chunk conservatively; edge clipping can
@@ -124,7 +127,7 @@ module conv_accelerator #(
       0:begin job_division=1;job_numerator=extent_i+R-1;job_denominator=R;end
       1:begin job_division=1;job_numerator=extent_j+S-1;job_denominator=S;end
       4:begin job_division=1;job_numerator=needs_taps ? 64'(KERNEL_DEPTH) : 64'(INPUT_DEPTH);job_denominator=needs_taps ? 64'(1) : spatial_footprint;end
-      5:begin job_division=1;job_numerator=needs_taps ? 64'(KERNEL_DEPTH) : plan_temp*ARRAY_SIZE;job_denominator=needs_taps ? 64'(1) : taps;end
+      5:begin job_division=1;job_numerator=needs_taps ? 64'(KERNEL_DEPTH) : plan_temp*ARRAY_ROWS;job_denominator=needs_taps ? 64'(1) : taps;end
       6:begin job_division=1;job_numerator=KERNEL_DEPTH;job_denominator=needs_taps ? 64'(1) : taps;end
       10:begin job_division=1;job_numerator=INPUT_DEPTH;job_denominator=needs_taps ? 64'(1) : groups*spatial_rows;end
       11:begin job_division=1;job_numerator=needs_taps ? 64'(INPUT_DEPTH-1) : plan_temp*S-extent_j;job_denominator=stride_j;end
@@ -139,8 +142,8 @@ module conv_accelerator #(
   wire [63:0] local_h=dma_row,local_w=dma_column;
   // Local swizzle of each DMA input (local N=1):
   // slot=c*(local_R*local_S)+(h%local_R)*local_S+w%local_S;
-  // bank=slot%ARRAY_SIZE;
-  // addr=(slot/ARRAY_SIZE)*spatial_pitch+(h/local_R)*tile_cols+w/local_S.
+  // bank=slot%ARRAY_ROWS;
+  // addr=(slot/ARRAY_ROWS)*spatial_pitch+(h/local_R)*tile_cols+w/local_S.
   // tile_rows/cols are ceil(patch_h/local_R), ceil(patch_w/local_S).
   // spatial_pitch=tile_rows*tile_cols words; it includes unused edge positions.
   // With 10 banks and a 3x3 kernel, pixel (0,0) of channel 1 lands in bank 9
@@ -152,7 +155,7 @@ module conv_accelerator #(
   // instead of dividing every transferred pixel's coordinates.
   reg [CFG_WIDTH-1:0] local_hr,local_wr,local_wq;
   reg [63:0] row_word_base;
-  localparam BW=(ARRAY_SIZE>1?$clog2(ARRAY_SIZE):1);
+  localparam BW=(ARRAY_ROWS>1?$clog2(ARRAY_ROWS):1);
   localparam ADDRESS_SETUP=13;
   reg [2:0] address_setup_step;
   reg address_pending;
@@ -180,13 +183,13 @@ module conv_accelerator #(
   function automatic signed [63:0] floor_banks(input signed [63:0] value);
     // With 10 banks, a move of -1 slot is -1 plane plus 9 banks.
     // Signed division gives -1 / 10 = 0, so round down to get the plane offset.
-    begin floor_banks=value/ARRAY_SIZE; if(value<0 && value%ARRAY_SIZE!=0) floor_banks=floor_banks-1; end
+    begin floor_banks=value/ARRAY_ROWS; if(value<0 && value%ARRAY_ROWS!=0) floor_banks=floor_banks-1; end
   endfunction
   function automatic [BW-1:0] hop_bank(input [BW-1:0] b,d);
-    reg [BW:0] sum;begin sum={1'b0,b}+{1'b0,d};hop_bank=BW'(sum>=ARRAY_SIZE ? sum-ARRAY_SIZE : sum);end
+    reg [BW:0] sum;begin sum={1'b0,b}+{1'b0,d};hop_bank=BW'(sum>=ARRAY_ROWS ? sum-ARRAY_ROWS : sum);end
   endfunction
   function automatic signed [63:0] hop_address(input signed [63:0] a,input [BW-1:0] b,d,input signed [63:0] increment);
-    reg [BW:0] sum;begin sum={1'b0,b}+{1'b0,d};hop_address=a+increment+(sum>=ARRAY_SIZE ? spatial_pitch : 0);end
+    reg [BW:0] sum;begin sum={1'b0,b}+{1'b0,d};hop_address=a+increment+(sum>=ARRAY_ROWS ? spatial_pitch : 0);end
   endfunction
   wire [2:0] col_move=local_wr==local_S-1 ? 1 : 0;
   wire [2:0] row_move=local_hr==local_R-1 ? 3 : 2;
@@ -246,7 +249,7 @@ module conv_accelerator #(
     end
   end
 
-  conv_core #(.ARRAY_SIZE(ARRAY_SIZE),.BIT_WIDTH(BIT_WIDTH),.ACC_WIDTH(ACC_WIDTH),
+  conv_core #(.ARRAY_ROWS(ARRAY_ROWS), .ARRAY_COLS(ARRAY_COLS),.BIT_WIDTH(BIT_WIDTH),.ACC_WIDTH(ACC_WIDTH),
     .INPUT_ADDR_WIDTH(INPUT_ADDR_WIDTH),.OUTPUT_ADDR_WIDTH(OUTPUT_ADDR_WIDTH),
     .KERNEL_ADDR_WIDTH(KERNEL_ADDR_WIDTH),.CFG_WIDTH(CFG_WIDTH)) u_core (
     .clk(clk),.nrst(nrst),.start(state==START_CORE),.busy(core_busy),.done(core_done),
@@ -320,7 +323,7 @@ module conv_accelerator #(
               if(job_div_done) begin min_cols<=job_quotient; job_pending<=0;job_step<=2;end
             end
             2:begin spatial_footprint<=spatial_rows*min_cols; job_step<=3;end
-            3:begin needs_taps<=(taps>KERNEL_DEPTH || ((taps+ARRAY_SIZE-1)/ARRAY_SIZE)*spatial_footprint>INPUT_DEPTH); job_step<=4;end
+            3:begin needs_taps<=(taps>KERNEL_DEPTH || ((taps+ARRAY_ROWS-1)/ARRAY_ROWS)*spatial_footprint>INPUT_DEPTH); job_step<=4;end
             // Find how many channels fit in the input banks and in the kernel banks.
             4:begin
               if(!job_pending) job_pending<=1;
@@ -336,8 +339,8 @@ module conv_accelerator #(
             end
             // Use the smaller limit, cap it at the array height, then count the groups of terms.
             7:begin plan_c<=input_channels<kernel_channels ? input_channels : kernel_channels; job_step<=8;end
-            8:begin bounded_c<=plan_c<ARRAY_SIZE ? plan_c : ARRAY_SIZE; job_step<=9;end
-            9:begin groups<=(bounded_c*taps+ARRAY_SIZE-1)/ARRAY_SIZE; job_step<=10;end
+            8:begin bounded_c<=plan_c<ARRAY_ROWS ? plan_c : ARRAY_ROWS; job_step<=9;end
+            9:begin groups<=(bounded_c*taps+ARRAY_ROWS-1)/ARRAY_ROWS; job_step<=10;end
             // Find how many output columns fit side by side at stride_j.
             10:begin
               if(!job_pending) job_pending<=1;
@@ -350,7 +353,7 @@ module conv_accelerator #(
             // Step 12 saves the tile limits for the rest of this layer.
             default:begin
               tap_mode<=needs_taps;
-              c_step<=CFG_WIDTH'(plan_c<ARRAY_SIZE?plan_c:ARRAY_SIZE);
+              c_step<=CFG_WIDTH'(plan_c<ARRAY_ROWS?plan_c:ARRAY_ROWS);
               q_limit<=CFG_WIDTH'(plan_q<OUTPUT_DEPTH?plan_q:OUTPUT_DEPTH);
               state<=PLAN_TILE;
             end
@@ -363,7 +366,7 @@ module conv_accelerator #(
           output_dma_addr<=64'(output_base)+((64'(n0)*K+k0)*P+p0)*Q+q0;
           output_filter_base<=64'(output_base)+((64'(n0)*K+k0)*P+p0)*Q+q0;
           tile_q<=Q-q0<q_limit?Q-q0:q_limit;
-          tile_k<=K-k0<ARRAY_SIZE?K-k0:CFG_WIDTH'(ARRAY_SIZE);
+          tile_k<=K-k0<ARRAY_COLS?K-k0:CFG_WIDTH'(ARRAY_COLS);
           c0<=0;tap_r<=0;tap_s<=0;state<=PREPARE;
         end
         // Start the next channel chunk or fallback tap for this output tile.
@@ -399,7 +402,7 @@ module conv_accelerator #(
           end else if(address_setup_step==2) begin spatial_pitch<=tile_rows*tile_cols;address_setup_step<=3;end
           else if(address_setup_step==3) begin
             for(delta_index=0;delta_index<5;delta_index=delta_index+1) begin
-              delta_bank[delta_index]<=BW'(slot_delta[delta_index]-floor_banks(slot_delta[delta_index])*ARRAY_SIZE);
+              delta_bank[delta_index]<=BW'(slot_delta[delta_index]-floor_banks(slot_delta[delta_index])*ARRAY_ROWS);
               delta_address[delta_index]<=floor_banks(slot_delta[delta_index])*$signed(spatial_pitch);
             end
             address_setup_step<=4;

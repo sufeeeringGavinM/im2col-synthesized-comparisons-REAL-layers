@@ -61,7 +61,11 @@ def main():
     parser.add_argument('--wave-file',type=Path)
     parser.add_argument('--tiled',action='store_true',help='Compatibility flag; folder selects the simulation top')
     parser.add_argument('--timeout',type=int,default=300,help='Seconds per simulator tool; use a generous bound for full layers')
+    parser.add_argument('--array-rows', type=int, default=metadata['array_size'])
+    parser.add_argument('--array-cols', type=int, default=metadata['array_size'])
     args=parser.parse_args()
+    if min(args.array_rows, args.array_cols) < 1:
+        parser.error('Array dimensions must be positive')
     if not 0 <= args.multiplier <= 0xffffffff or not 0 <= args.shift <= 31:
         parser.error('Expected unsigned32 multiplier and shift 0..31')
     if bool(args.input_file)!=bool(args.kernel_file):
@@ -108,11 +112,11 @@ def main():
         if len(inputs)+len(kernels)+args.N*args.K*height*width+(args.K if args.bias_file else 0)+40>2500000:
             parser.error('Layer exceeds the existing testbench backing memory')
     else:
-        if max(args.C,args.K)>10 or args.C*args.R*args.S>256 or args.N*height*width>256:
+        if args.C>args.array_rows or args.K>args.array_cols or args.C*args.R*args.S>256 or args.N*height*width>256:
             parser.error('Layer exceeds the original non-tiled channel/kernel/output limits')
         activation_words=args.N*args.H*args.W
         if metadata['layout']=='swizzled':
-            activation_words=((args.C*args.R*args.S+9)//10)*((args.H+args.R-1)//args.R)*((args.W+args.S-1)//args.S)*args.N
+            activation_words=((args.C*args.R*args.S+args.array_rows-1)//args.array_rows)*((args.H+args.R-1)//args.R)*((args.W+args.S-1)//args.S)*args.N
         if activation_words>256:
             parser.error('Layer exceeds activation-bank capacity for this storage layout')
         if metadata['implementation']=='explicit' and args.N*height*width*args.R*args.S>65536:
@@ -147,7 +151,9 @@ def main():
         parser.error('Install Icarus Verilog and put iverilog and vvp on PATH; see README.md')
     top='tb_conv_accelerator' if metadata['mode']=='tiled' else 'tb_conv_core'
     binary=output/'simulation.vvp'
-    command=[str(compiler),*(['-B',backend] if backend else []),'-g2012','-Wall','-I','sim','-s',top,f'-P{top}.ARRAY_SIZE=10','-o',str(binary),f'sim/{top}.v',*[str(path.relative_to(project)) for path in sorted((project/'rtl').glob('*.v'))]]
+    command=[str(compiler),*(['-B',backend] if backend else []),'-g2012','-Wall','-I','sim','-s',top,
+             f'-P{top}.ARRAY_ROWS={args.array_rows}', f'-P{top}.ARRAY_COLS={args.array_cols}',
+             '-o',str(binary),f'sim/{top}.v',*[str(path.relative_to(project)) for path in sorted((project/'rtl').glob('*.v'))]]
     with (output/'compile.log').open('w') as log:
         compiled=subprocess.run(command,cwd=project,stdout=log,stderr=subprocess.STDOUT,timeout=args.timeout)
     if compiled.returncode:
@@ -169,6 +175,7 @@ def main():
     if observed!=expected:
         raise RuntimeError('RTL output differs from Python golden output')
     record=dict(status='PASS',implementation=metadata['implementation'],mode=metadata['mode'],config={name:getattr(args,name) for name,_ in TENSOR_ARGUMENTS},output_processing=dict(bias_enabled=bool(args.bias_file),quantize=args.quantize,multiplier=args.multiplier,shift=args.shift,rounding=args.rounding),output_shape=[args.N,args.K,height,width],outputs=len(expected),checks=['Verilog reference task','Python golden model'],metrics=[line for line in log.splitlines() if '[METRIC]' in line],actual_file=str(actual))
+    record.update(array_rows=args.array_rows, array_cols=args.array_cols)
     (output/'result.json').write_text(json.dumps(record,indent=2)+'\n')
     print(f"PASS: {len(expected)} outputs match Verilog and Python references. Results: {output}")
 
