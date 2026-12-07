@@ -102,23 +102,7 @@ module conv_core #(
   endgenerate
 
   always @(posedge clk) begin
-    if (!nrst) begin
-      N <= 1;
-      C <= 0;
-      H <= 0;
-      W <= 0;
-      K <= 0;
-      R <= 0;
-      S <= 0;
-      P <= 0;
-      Q <= 0;
-      pad_i <= 0;
-      pad_j <= 0;
-      stride_i <= 0;
-      stride_j <= 0;
-      dilation_i <= 0;
-      dilation_j <= 0;
-    end else if (start && !busy) begin
+    if (start && !busy) begin
       N <= cfg_N;
       C <= cfg_C;
       H <= cfg_H;

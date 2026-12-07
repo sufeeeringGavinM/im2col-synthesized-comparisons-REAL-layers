@@ -68,8 +68,7 @@ module systolic_array #(
   generate
     for (k = 0; k < ARRAY_COLS; k = k + 1) begin : g_output
       always @(posedge clk) begin
-        if (!nrst) acc_col_out[k] <= 0;
-        else acc_col_out[k] <= pe_acc_out[ARRAY_ROWS-1][k];
+        acc_col_out[k] <= pe_acc_out[ARRAY_ROWS-1][k];
       end
     end
   endgenerate

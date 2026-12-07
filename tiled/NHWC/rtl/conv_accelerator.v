@@ -210,15 +210,11 @@ module conv_accelerator #(
 
   always @(posedge clk) begin
     if(!nrst) begin
-      input_channel_pitch<=0;kernel_filter_pitch<=0;kernel_channel_pitch<=0;output_filter_pitch<=0;
       input_dma_addr<=0;input_row_base<=0;input_channel_base<=0;kernel_dma_addr<=0;kernel_filter_base<=0;output_dma_addr<=0;output_filter_base<=0;
-      dma_column<=0;dma_row<=0;output_row_origin<=0;output_col_origin<=0;tap_i_offset<=0;tap_j_offset<=0;
-      job_step<=0;job_pending<=0;extent_i<=0;extent_j<=0;taps<=0;needs_taps<=0;plan_c<=0;plan_q<=0;plan_temp<=0;
+      dma_column<=0;dma_row<=0;tap_i_offset<=0;tap_j_offset<=0;
+      job_step<=0;job_pending<=0;needs_taps<=0;plan_c<=0;plan_q<=0;plan_temp<=0;
       spatial_rows<=0;min_cols<=0;spatial_footprint<=0;input_channels<=0;kernel_channels<=0;bounded_c<=0;groups<=0;
-      state<=IDLE;done<=0;quantize<=0;round_nearest<=1;output_shift<=0;output_multiplier<=1;bias_enable<=0;relu_enable<=0;bias_base<=0;output_bias<=0;
-      N<=1;C<=1;H<=1;W<=1;K<=1;R<=1;S<=1;P<=1;Q<=1;
-      pad_i<=0;pad_j<=0;stride_i<=1;stride_j<=1;dilation_i<=1;dilation_j<=1;
-      input_base<=0;kernel_base<=0;output_base<=0;
+      state<=IDLE;done<=0;output_bias<=0;
       n0<=0;k0<=0;p0<=0;q0<=0;c0<=0;tap_r<=0;tap_s<=0;
       tile_k<=0;tile_q<=0;tile_c<=0;c_step<=1;q_limit<=1;tap_mode<=0;
       patch_h<=0;patch_w<=0;patch_i<=0;patch_j<=0;local_pad_i<=0;local_pad_j<=0;

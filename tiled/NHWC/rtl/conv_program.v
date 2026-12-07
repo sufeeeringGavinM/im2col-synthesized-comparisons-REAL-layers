@@ -40,8 +40,6 @@ module conv_program #(
   always @(posedge clk) begin
     if (!nrst) begin
       state <= IDLE;
-      pc <= 0;
-      fetch_index <= 0;
     end else begin
       case (state)
         IDLE: if (start) begin

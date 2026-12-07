@@ -1,0 +1,205 @@
+{
+  "part": "xc7a200tsbg484-1",
+  "tool": "Windows Vivado 2026.1 build 6511674",
+  "stage": "post-synthesis",
+  "workload": "Frozen four-layer address-zero MNIST CNN",
+  "array": [
+    10,
+    10
+  ],
+  "logical_sram_bytes": 15360,
+  "mappings": {
+    "NHWC": {
+      "source_sha256": {
+        "tiled/NHWC/rtl/PE.v": "1ab5a05953d4b65eca36ec824d4531cc525f11d9655b0217ff028fde1c3e3f6d",
+        "tiled/NHWC/rtl/activation_feeder.v": "ecf734adc1079402bf98542ca4c9190ac28ea452569f3bad7943a9a28830c60c",
+        "tiled/NHWC/rtl/conv_accelerator.v": "8b927f792ef721b7fed602e14129876dedba03679195e58fa2f555f664069a63",
+        "tiled/NHWC/rtl/conv_chain.v": "8e0a80142f7fb4aec4da45e551b3bccc485c65b140015dba3b97f041985f1a2e",
+        "tiled/NHWC/rtl/conv_controller.v": "8dc886c1d744e8f8881fd70e9c202417ed560214ffa5c99cee4657b1fd7a5f1a",
+        "tiled/NHWC/rtl/conv_core.v": "c24be72d329c2e73704e776aebfcfdaf530f656beef20f0ff3af33a22daa1a6e",
+        "tiled/NHWC/rtl/conv_datapath.v": "502df69a3e63349c054763708fae7910ed84b2f3d21f22fc7d2d704621ecd320",
+        "tiled/NHWC/rtl/conv_program.v": "063710b2db39e0dd477be936e74da2274a74d1b1755d4b99c1ab3773aa1533a5",
+        "tiled/NHWC/rtl/im2col_addr_gen.v": "218617009dfe88652fb19e502518e633adb15f97f6b02ce3a890dae2e98af370",
+        "tiled/NHWC/rtl/kernel_bank.v": "2d428fab01497d3f67f35b9711c4709642f787e43a46d6f28da4ffb6c061c316",
+        "tiled/NHWC/rtl/linear_address_counter.v": "90bfdc31a028478732f8632b6d2eca296cd225d373647cd19573810eb9151380",
+        "tiled/NHWC/rtl/output_accumulator.v": "85c63245bd611e107fbda9181ef816b9818ed4814fb77874a0bb72e9d4d0babb",
+        "tiled/NHWC/rtl/output_quantizer.v": "fe89c0b7e51f003e6882c879980db910e4fcd5cffc5ec536682d3f127ec48224",
+        "tiled/NHWC/rtl/setup_divider.v": "db3a89284de3f397a3f8dc07e1957955e9f6ac05421521d2decee1605bd52197",
+        "tiled/NHWC/rtl/sram.v": "3fc94186aa8c79378944b8b2c81c61a903ce961047afdb483714a6106984266e",
+        "tiled/NHWC/rtl/systolic_array.v": "7a3599081d58b0b430a91c3f325f4f5f769df7f980f0532246e275ffc9169e73",
+        "tiled/NHWC/rtl/weight_loader.v": "f670f42c3b411131315c2107891c5d222414d3536144eef7778f7c67f29a3681"
+      },
+      "utilization": {
+        "Slice LUTs": 20904,
+        "Slice Registers": 10915,
+        "Block RAM Tile": 10,
+        "DSPs": 115
+      },
+      "timing": {
+        "preset_version": 2,
+        "target_period_ns": 20.0,
+        "wns_ns": -9.312,
+        "estimated_minimum_period_ns": 29.311999999999998,
+        "estimated_fmax_mhz": 34.11572052401747,
+        "common_period_wns_ns": {
+          "50.0": 20.688,
+          "100.0": 70.688,
+          "1000.0": 970.688
+        }
+      },
+      "worst_path": {
+        "source": "u_chain/u_accelerator/bank_index_reg[2]/C",
+        "destination": "mem_wdata[0]",
+        "data_delay_ns": 26.303,
+        "logic_levels": 47
+      },
+      "synthesis_wall_seconds": 957.677,
+      "power": {
+        "20mhz": {
+          "period_ns": 50.0,
+          "clock_mhz": 20.0,
+          "cycles": 132472,
+          "outputs": 2106,
+          "class_index": 7,
+          "descriptor_reads": 108,
+          "verified_window_ps": 6623600100,
+          "dynamic_w": 0.014,
+          "static_w": 0.123,
+          "total_w": 0.137,
+          "duration_ps": 6623600100,
+          "energy_mj": 0.9074332137000001,
+          "annotation": "86%   (58090/67661)",
+          "confidence": "High",
+          "synthesis_dcp_sha256": "70df5b3b571b65cb02996f92a10d2f17c8934410b4d7f0833e1fe66750035fa6",
+          "saif_sha256": "dc3ef00a67e8ed563ba484cf707ecbbb56d2f133a25418731699e48bc0296ee6",
+          "xsim_wall_seconds": 629.481,
+          "power_wall_seconds": 105.127,
+          "timing": {
+            "period_ns": 50.0,
+            "wns_ns": 20.688
+          }
+        },
+        "own_estimate": {
+          "period_ns": 29.312,
+          "clock_mhz": 34.11572052401747,
+          "cycles": 132472,
+          "outputs": 2106,
+          "class_index": 7,
+          "descriptor_reads": 108,
+          "verified_window_ps": 3883019364,
+          "dynamic_w": 0.024,
+          "static_w": 0.123,
+          "total_w": 0.146,
+          "duration_ps": 3883019364,
+          "energy_mj": 0.5669208271439999,
+          "annotation": "86%   (58090/67661)",
+          "confidence": "High",
+          "synthesis_dcp_sha256": "70df5b3b571b65cb02996f92a10d2f17c8934410b4d7f0833e1fe66750035fa6",
+          "saif_sha256": "d0f0c246345ad10821c71966b874692d5e31954e548b43fb5b3b2f240e4d7453",
+          "xsim_wall_seconds": 629.819,
+          "power_wall_seconds": 104.976,
+          "timing": {
+            "period_ns": 29.312,
+            "wns_ns": 0.0
+          }
+        }
+      }
+    },
+    "NCHW": {
+      "source_sha256": {
+        "tiled/NCHW/rtl/PE.v": "7830266dc34efae4cd50d04651cda8c5f341227c2ac20d6326f909430ba8157b",
+        "tiled/NCHW/rtl/banked_input.v": "e0affd59efee50477116c6ccba3bbbbab7cd5d3e7518d77b80a6d117c20b6413",
+        "tiled/NCHW/rtl/conv_accelerator.v": "f14ab969724b4eb323694a96f6bae0f2caafb33a3e5363112df62723b6249403",
+        "tiled/NCHW/rtl/conv_chain.v": "8e0a80142f7fb4aec4da45e551b3bccc485c65b140015dba3b97f041985f1a2e",
+        "tiled/NCHW/rtl/conv_controller.v": "f821322c2982c89d69efdd46dfc3cc4cda8caa38ce8219e7e6cbffa80936ecfa",
+        "tiled/NCHW/rtl/conv_core.v": "db05c181b489c1cebd9fa1a2e205d9a43c7f81f07912ca296c743525ed6e7f6f",
+        "tiled/NCHW/rtl/conv_datapath.v": "5bb226c34a0658c194f16f928040278b01a9f9c145e0e3bbdb1f3379e4631a65",
+        "tiled/NCHW/rtl/conv_program.v": "063710b2db39e0dd477be936e74da2274a74d1b1755d4b99c1ab3773aa1533a5",
+        "tiled/NCHW/rtl/im2col_addr_gen.v": "f3b31df81762b5ef89cea45d0bb861a81fead05105915517379c04f0f22ea282",
+        "tiled/NCHW/rtl/input_bank.v": "789bc5bb8cd2ce4694de831887dc6410988ebc45cb996e675ade5ba754de3150",
+        "tiled/NCHW/rtl/kernel_bank.v": "2d428fab01497d3f67f35b9711c4709642f787e43a46d6f28da4ffb6c061c316",
+        "tiled/NCHW/rtl/output_accumulator.v": "fca7cfcb96198aff85fbf6f239b1cfafb52398f08f80bdb7d74f46110d3a3c13",
+        "tiled/NCHW/rtl/output_quantizer.v": "fe89c0b7e51f003e6882c879980db910e4fcd5cffc5ec536682d3f127ec48224",
+        "tiled/NCHW/rtl/setup_divider.v": "db3a89284de3f397a3f8dc07e1957955e9f6ac05421521d2decee1605bd52197",
+        "tiled/NCHW/rtl/sram.v": "3fc94186aa8c79378944b8b2c81c61a903ce961047afdb483714a6106984266e",
+        "tiled/NCHW/rtl/systolic_array.v": "df79d7b11cb8cdc1c6ff8142e550f6d1ab6a78c045bac267a1d79163f55ba4ab",
+        "tiled/NCHW/rtl/weight_loader.v": "51cad5160fdc03c5a00b656906b6b18be89f4592c1e90e2adb1a499a7e541829"
+      },
+      "utilization": {
+        "Slice LUTs": 60042,
+        "Slice Registers": 18824,
+        "Block RAM Tile": 15,
+        "DSPs": 220
+      },
+      "timing": {
+        "preset_version": 2,
+        "target_period_ns": 20.0,
+        "wns_ns": -17.611,
+        "estimated_minimum_period_ns": 37.611000000000004,
+        "estimated_fmax_mhz": 26.587966286458744,
+        "common_period_wns_ns": {
+          "50.0": 12.389,
+          "100.0": 62.389,
+          "1000.0": 962.389
+        }
+      },
+      "worst_path": {
+        "source": "u_chain/u_accelerator/tap_mode_reg_rep__3/C",
+        "destination": "u_chain/u_accelerator/p_0_out__0/A[16]",
+        "data_delay_ns": 33.805,
+        "logic_levels": 68
+      },
+      "synthesis_wall_seconds": 1493.475,
+      "power": {
+        "20mhz": {
+          "period_ns": 50.0,
+          "clock_mhz": 20.0,
+          "cycles": 96288,
+          "outputs": 2106,
+          "class_index": 7,
+          "descriptor_reads": 108,
+          "verified_window_ps": 4814400100,
+          "dynamic_w": 0.012,
+          "static_w": 0.123,
+          "total_w": 0.135,
+          "duration_ps": 4814400100,
+          "energy_mj": 0.6499440135,
+          "annotation": "85%   (158997/187681)",
+          "confidence": "High",
+          "synthesis_dcp_sha256": "42339b745b52da3eb21ec54dded49396ace0056411024b76a8080589f1c2db3b",
+          "saif_sha256": "4adaab81252f42da7a8a86eb09173e55e058cfcb6a02ecf6d55eba595b2abc65",
+          "xsim_wall_seconds": 556.56,
+          "power_wall_seconds": 160.483,
+          "timing": {
+            "period_ns": 50.0,
+            "wns_ns": 12.389
+          }
+        },
+        "own_estimate": {
+          "period_ns": 37.612,
+          "clock_mhz": 26.587259385302563,
+          "cycles": 96288,
+          "outputs": 2106,
+          "class_index": 7,
+          "descriptor_reads": 108,
+          "verified_window_ps": 3621584356,
+          "dynamic_w": 0.016,
+          "static_w": 0.123,
+          "total_w": 0.139,
+          "duration_ps": 3621584356,
+          "energy_mj": 0.503400225484,
+          "annotation": "85%   (158997/187681)",
+          "confidence": "High",
+          "synthesis_dcp_sha256": "42339b745b52da3eb21ec54dded49396ace0056411024b76a8080589f1c2db3b",
+          "saif_sha256": "830e84a43c5489a4af5506403fec710436ebe29c010e4eb30c7045e9fc0c290d",
+          "xsim_wall_seconds": 556.437,
+          "power_wall_seconds": 160.944,
+          "timing": {
+            "period_ns": 37.612,
+            "wns_ns": 0.001
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,5 +1,7 @@
 # Implicit-Im2col Accelerator
 
+Latest change: removed unnecessary resets on modules and split double-buffered weights on PEs for better routing
+
 FPGA convolution accelerators implementing **NHWC and NCHW**, with autonomous memory-backed layer chaining, per-output-channel bias, configurable output quantization and combinational ReLU.
 
 Both implementations use a 10×10 systolic array, signed INT8 inputs/weights, wrapped INT32 accumulation, 32-bit configuration/external addresses and 8-bit local SRAM addresses. Base SRAM capacity is 15 KiB: 2.5 KiB input, 2.5 KiB kernel and 10 KiB output. Dense layers map to 1×1 convolutions.
@@ -16,26 +18,26 @@ Both layouts start from memory-resident descriptors and finish with biased INT32
 
 | Metric | NHWC | Two-slot NCHW |
 |---|---:|---:|
-| Slice LUTs | 21,552 | 61,935 |
-| Slice registers | 10,985 | 18,848 |
+| Slice LUTs | 20,904 | 60,042 |
+| Slice registers | 10,915 | 18,824 |
 | BRAM tiles | 10 | 15 |
-| DSPs | 115 | 215 |
-| Estimated Fmax | 34.942 MHz | 26.589 MHz |
-| 20 MHz setup WNS | +21.381 ns | +12.391 ns |
+| DSPs | 115 | 220 |
+| Estimated Fmax | 34.116 MHz | 26.588 MHz |
+| 20 MHz setup WNS | +20.688 ns | +12.389 ns |
 | Layer execution cycles | 132,353 | 96,169 |
 | Descriptor word reads | 108 | 108 |
 | Descriptor fetch and launch cycles | 119 | 119 |
 | Start-to-done cycles | 132,472 | 96,288 |
 | Chain latency at 20 MHz | 6.62360 ms | 4.81440 ms |
-| Dynamic / static / total power at 20 MHz | 14 / 123 / 136 mW | 12 / 123 / 135 mW |
-| Estimated energy at 20 MHz | 0.901 mJ | 0.650 mJ |
-| Chain latency at own estimated Fmax | 3.79135 ms | 3.62139 ms |
-| Dynamic / static / total power at own estimated Fmax | 24 / 123 / 147 mW | 16 / 123 / 139 mW |
-| Estimated energy at own estimated Fmax | 0.557 mJ | 0.503 mJ |
+| Dynamic / static / total power at 20 MHz | 14 / 123 / 137 mW | 12 / 123 / 135 mW |
+| Estimated energy at 20 MHz | 0.907 mJ | 0.650 mJ |
+| Chain latency at own estimated Fmax | 3.88302 ms | 3.62158 ms |
+| Dynamic / static / total power at own estimated Fmax | 24 / 123 / 146 mW | 16 / 123 / 139 mW |
+| Estimated energy at own estimated Fmax | 0.567 mJ | 0.503 mJ |
 
 Timing and power are Vivado post-synthesis estimates for Nexys Video
 (`xc7a200tsbg484-1`). At their individual estimated Fmax, the layouts
-were simulated at periods of 28.620 ns (NHWC) and 37.610 ns (NCHW).
+were simulated at periods of 29.312 ns (NHWC) and 37.612 ns (NCHW).
 Chain latency includes descriptor fetch and launch. Energy uses the native
 activity window from accepted start to completion, including 100 ps of
 netlist propagation. Estimates exclude external-memory and software energy.
@@ -218,11 +220,11 @@ trained MNIST CNN.
 
 | Metric | NHWC, presented → current | Two-slot NCHW, presented → current |
 |---|---:|---:|
-| Slice LUTs | 19,108 → 21,552 (+12.79%) | 60,980 → 61,935 (+1.57%) |
-| Slice registers | 9,908 → 10,985 (+10.87%) | 17,997 → 18,848 (+4.73%) |
+| Slice LUTs | 19,108 → 20,904 (+9.40%) | 60,980 → 60,042 (-1.54%) |
+| Slice registers | 9,908 → 10,915 (+10.16%) | 17,997 → 18,824 (+4.60%) |
 | BRAM tiles | 15 → 10 (-33.33%) | 15 → 15 (0.00%) |
-| DSPs | 111 → 115 (+3.60%) | 206 → 215 (+4.37%) |
-| Estimated Fmax | 38.583 → 34.942 MHz (-9.438%) | 26.590 → 26.589 MHz (-0.003%) |
+| DSPs | 111 → 115 (+3.60%) | 206 → 220 (+6.80%) |
+| Estimated Fmax | 38.583 → 34.116 MHz (-11.578%) | 26.590 → 26.588 MHz (-0.008%) |
 
 Percent changes use each layout’s presented build as its baseline.
 [Presented synthesis results](reports/chaining/OVERVIEW.md#resources-and-timing-previous-and-current-versions).
@@ -231,28 +233,28 @@ Percent changes use each layout’s presented build as its baseline.
 
 | Implementation | Worst path | Data delay | Logic levels | Interpretation |
 |---|---|---:|---:|---|
-| NHWC | `u_chain/u_accelerator/u_core/u_datapath/g_output[2].u_accumulator/u_sram/rdata_reg[1]/C` → `mem_wdata[0]` | 25.610ns | 46 | Completed-output writeback |
-| NCHW | `u_chain/u_accelerator/tap_mode_reg_rep__5/C` → `u_chain/u_accelerator/p_0_out__0/A[16]` | 33.803ns | 68 | Scheduler bank/address planning |
+| NHWC | `u_chain/u_accelerator/bank_index_reg[2]/C` → `mem_wdata[0]` | 26.303ns | 47 | Bank selection to completed-output writeback |
+| NCHW | `u_chain/u_accelerator/tap_mode_reg_rep__3/C` → `u_chain/u_accelerator/p_0_out__0/A[16]` | 33.805ns | 68 | Scheduler bank/address planning |
 
-See [synthesis and simulation timing](reports/layer_program/native_results.json) for constraints, setup
+See [synthesis and simulation timing](reports/split_weight_reset/results.json) for constraints, setup
 paths and the relation between the estimate and the actual simulation clocks.
 
 ### Power and energy
 
-At 20 MHz, NCHW has **27.31% lower full-chain latency** and **27.85% lower
+At 20 MHz, NCHW has **27.31% lower full-chain latency** and **28.38% lower
 estimated energy** than NHWC. At each layout’s own estimated Fmax, NCHW has
-**4.48% lower latency** and **9.68% lower estimated energy**.
+**6.73% lower latency** and **11.20% lower estimated energy**.
 
 Native SAIF covers one full inference per layout and clock, including all
-descriptor fetches. At both clocks, it annotates **87%** of NHWC design nets
+descriptor fetches. At both clocks, it annotates **86%** of NHWC design nets
 and **85%** of NCHW design nets. Vivado rounds power to the nearest milliwatt.
-See the [native capture results](reports/layer_program/native_results.json).
+See the [native capture results](reports/split_weight_reset/results.json).
 
 ## Validation and provenance
 
 The notebook's INT8 inference matches an independent reference on the complete
-test set. Both RTL implementations pass 20 retained test-image cases and three
-directed controls. The original dense runner also passes a retained case on each
+test set. Both RTL implementations of the earlier measured release passed 20 retained
+test-image cases and three directed controls. The original dense runner also passes a retained case on each
 layout. All four native post-synthesis runs matched RTL outputs and cycle
 counts. See the [source and capture identities](reports/layer_program/source_and_capture_identity.json)
 and [per-layer RTL results](reports/layer_program/rtl_results.json).

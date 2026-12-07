@@ -24,32 +24,30 @@ module PE #(
     output reg signed [BIT_WIDTH-1:0] weight_out
 );
   // Two stationary weights per PE: one can compute while the other is loaded.
-  reg signed [BIT_WIDTH-1:0] stored_weight [0:1];
+  reg signed [BIT_WIDTH-1:0] stored_weight_0;
+  reg signed [BIT_WIDTH-1:0] stored_weight_1;
+  wire signed [BIT_WIDTH-1:0] active_weight =
+      weight_read_buffer ? stored_weight_1 : stored_weight_0;
   // Combinational signed product. The result register adds acc_in on a compute edge.
   wire signed [ACC_WIDTH-1:0] product =
-      $signed(data_in) * $signed(stored_weight[weight_read_buffer]);
+      $signed(data_in) * $signed(active_weight);
 
   always @(posedge clk) begin
-    if (!nrst) begin
+    // An entire weight bank is shifted in before the controller consumes it.
+    if (load_weights) begin
+      if (weight_write_buffer)
+        stored_weight_1 <= weight_in;
+      else
+        stored_weight_0 <= weight_in;
+      weight_out <= weight_in;
+    end
+    // The controller asserts clear_acc during reset and between passes.
+    if (clear_acc) begin
       acc_out <= 0;
       data_out <= 0;
-      weight_out <= 0;
-      stored_weight[0] <= 0;
-      stored_weight[1] <= 0;
     end else begin
-      // Weight shifting is independent of activation and partial-sum advancement.
-      // This weight update is independent of the compute/activation enable.
-      if (load_weights) begin
-        stored_weight[weight_write_buffer] <= weight_in;
-        weight_out <= weight_in;
-      end
-      if (clear_acc) begin
-        acc_out <= 0;
-        data_out <= 0;
-      end else begin
-        data_out <= data_in;
-        acc_out <= acc_in + product;
-      end
+      data_out <= data_in;
+      acc_out <= acc_in + product;
     end
   end
 endmodule
